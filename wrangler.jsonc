@@ -29,7 +29,7 @@
   "send_email": [{ "name": "EMAIL" }],
   "vars": {
     // Endereço de envio, num domínio ligado ao Cloudflare Email Service (ex.: ola@restaurante.pt)
-    "EMAIL_REMETENTE": "",
+    "EMAIL_REMETENTE": "ola@techfood.top",
     "VAPID_SUBJECT": "mailto:geral@restaurante.pt"
   }
   // Segredos (npx wrangler secret put ...): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
