@@ -1,0 +1,232 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import {
+  criarSessao,
+  exigirAdmin,
+  existeAdmin,
+  gerarCodigoConvite,
+  hashPassword,
+  terminarSessao,
+  verificarPassword,
+} from "@/lib/auth";
+import { db, executar, novoId, um } from "@/lib/db";
+import { guardarImagem } from "@/lib/imagens";
+import type { TipoItem } from "@/lib/tipos";
+
+// ---------- utilitários ----------
+const texto = (f: FormData, c: string) => {
+  const v = String(f.get(c) ?? "").trim();
+  return v === "" ? null : v;
+};
+const numero = (f: FormData, c: string) => {
+  const v = texto(f, c);
+  if (v === null) return null;
+  const n = Number(v.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+const bool = (f: FormData, c: string) => (f.get(c) === "on" ? 1 : 0);
+
+export type EstadoForm = { erro?: string } | undefined;
+
+// ---------- autenticação ----------
+export async function entrar(_: EstadoForm, form: FormData): Promise<EstadoForm> {
+  const email = texto(form, "email")?.toLowerCase();
+  const password = String(form.get("password") ?? "");
+  const u = await um<{ id: string; password_hash: string; papel: string }>(
+    "SELECT id, password_hash, papel FROM utilizadores WHERE email = ?",
+    email
+  );
+  if (!u || !(await verificarPassword(password, u.password_hash))) return { erro: "Email ou password incorretos." };
+  if (u.papel !== "admin") return { erro: "Esta conta não tem acesso ao backoffice." };
+  await criarSessao(u.id);
+  redirect("/admin");
+}
+
+/** Cria a primeira conta de administrador (só funciona enquanto não existir nenhum admin). */
+export async function criarPrimeiroAdmin(_: EstadoForm, form: FormData): Promise<EstadoForm> {
+  if (await existeAdmin()) return { erro: "Já existe um administrador." };
+  const email = texto(form, "email")?.toLowerCase();
+  const nome = texto(form, "nome");
+  const password = String(form.get("password") ?? "");
+  if (!email || !email.includes("@")) return { erro: "Indica um email válido." };
+  if (password.length < 8) return { erro: "A password precisa de pelo menos 8 caracteres." };
+  const id = novoId();
+  await executar(
+    "INSERT INTO utilizadores (id, email, nome, password_hash, papel, codigo_convite) VALUES (?, ?, ?, ?, 'admin', ?)",
+    id,
+    email,
+    nome,
+    await hashPassword(password),
+    gerarCodigoConvite()
+  );
+  await criarSessao(id);
+  redirect("/admin");
+}
+
+export async function sair() {
+  await terminarSessao();
+  redirect("/admin/login");
+}
+
+// ---------- pratos, bebidas e sobremesas ----------
+export async function guardarItem(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const tipo = texto(form, "tipo") as TipoItem;
+  const atual = id ? await um<{ imagem_url: string | null }>("SELECT imagem_url FROM itens WHERE id = ?", id) : null;
+  const imagem = await guardarImagem(form, "itens", atual?.imagem_url ?? null);
+  const valores = [tipo, texto(form, "titulo"), texto(form, "descricao"), numero(form, "preco") ?? 0, imagem, bool(form, "ativo"), bool(form, "destaque")];
+  const itemId = id ?? novoId();
+  const base = await db();
+  const tags = form.getAll("tags").map(String);
+  await base.batch([
+    id
+      ? base.prepare("UPDATE itens SET tipo=?, titulo=?, descricao=?, preco=?, imagem_url=?, ativo=?, destaque=? WHERE id=?").bind(...valores, id)
+      : base.prepare("INSERT INTO itens (tipo, titulo, descricao, preco, imagem_url, ativo, destaque, id) VALUES (?,?,?,?,?,?,?,?)").bind(...valores, itemId),
+    base.prepare("DELETE FROM itens_tags WHERE item_id = ?").bind(itemId),
+    ...tags.map((t) => base.prepare("INSERT INTO itens_tags (item_id, tag_id) VALUES (?, ?)").bind(itemId, t)),
+  ]);
+  revalidatePath("/", "layout");
+  redirect(`/admin/itens?tipo=${tipo}`);
+}
+
+export async function apagarItem(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const tipo = texto(form, "tipo");
+  await executar("DELETE FROM itens WHERE id = ?", id);
+  revalidatePath("/", "layout");
+  redirect(`/admin/itens?tipo=${tipo}`);
+}
+
+// ---------- tags ----------
+export async function guardarTag(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const v = [texto(form, "nome"), texto(form, "icone") ?? "🏷️", texto(form, "cor") ?? "#64748b"];
+  if (id) await executar("UPDATE tags SET nome=?, icone=?, cor=? WHERE id=?", ...v, id);
+  else await executar("INSERT INTO tags (nome, icone, cor, id) VALUES (?,?,?,?)", ...v, novoId());
+  revalidatePath("/admin/tags");
+}
+
+export async function apagarTag(form: FormData) {
+  await exigirAdmin();
+  await executar("DELETE FROM tags WHERE id = ?", texto(form, "id"));
+  revalidatePath("/admin/tags");
+}
+
+// ---------- ementas ----------
+export async function guardarEmenta(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const atual = id ? await um<{ imagem_url: string | null }>("SELECT imagem_url FROM ementas WHERE id = ?", id) : null;
+  const imagem = await guardarImagem(form, "ementas", atual?.imagem_url ?? null);
+  const v = [texto(form, "nome"), texto(form, "descricao"), numero(form, "preco"), imagem, bool(form, "ativo"), texto(form, "data_inicio"), texto(form, "data_fim")];
+  const ementaId = id ?? novoId();
+  const itens = form.getAll("itens").map(String);
+  const base = await db();
+  await base.batch([
+    id
+      ? base.prepare("UPDATE ementas SET nome=?, descricao=?, preco=?, imagem_url=?, ativo=?, data_inicio=?, data_fim=? WHERE id=?").bind(...v, id)
+      : base.prepare("INSERT INTO ementas (nome, descricao, preco, imagem_url, ativo, data_inicio, data_fim, id) VALUES (?,?,?,?,?,?,?,?)").bind(...v, ementaId),
+    base.prepare("DELETE FROM ementas_itens WHERE ementa_id = ?").bind(ementaId),
+    ...itens.map((it, i) => base.prepare("INSERT INTO ementas_itens (ementa_id, item_id, ordem) VALUES (?,?,?)").bind(ementaId, it, i + 1)),
+  ]);
+  revalidatePath("/", "layout");
+  redirect("/admin/ementas");
+}
+
+export async function apagarEmenta(form: FormData) {
+  await exigirAdmin();
+  await executar("DELETE FROM ementas WHERE id = ?", texto(form, "id"));
+  revalidatePath("/", "layout");
+  redirect("/admin/ementas");
+}
+
+// ---------- promoções ----------
+export async function guardarPromocao(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const atual = id ? await um<{ imagem_url: string | null }>("SELECT imagem_url FROM promocoes WHERE id = ?", id) : null;
+  const imagem = await guardarImagem(form, "promocoes", atual?.imagem_url ?? null);
+  const v = [
+    texto(form, "titulo"),
+    texto(form, "descricao"),
+    imagem,
+    numero(form, "preco_original"),
+    numero(form, "preco_promocional"),
+    bool(form, "so_registados"),
+    texto(form, "data_inicio"),
+    texto(form, "data_fim"),
+    bool(form, "ativo"),
+  ];
+  if (id)
+    await executar(
+      "UPDATE promocoes SET titulo=?, descricao=?, imagem_url=?, preco_original=?, preco_promocional=?, so_registados=?, data_inicio=?, data_fim=?, ativo=? WHERE id=?",
+      ...v,
+      id
+    );
+  else
+    await executar(
+      "INSERT INTO promocoes (titulo, descricao, imagem_url, preco_original, preco_promocional, so_registados, data_inicio, data_fim, ativo, id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ...v,
+      novoId()
+    );
+  revalidatePath("/", "layout");
+  redirect("/admin/promocoes");
+}
+
+export async function apagarPromocao(form: FormData) {
+  await exigirAdmin();
+  await executar("DELETE FROM promocoes WHERE id = ?", texto(form, "id"));
+  revalidatePath("/", "layout");
+  redirect("/admin/promocoes");
+}
+
+// ---------- novidades ----------
+export async function guardarNovidade(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const atual = id ? await um<{ imagem_url: string | null }>("SELECT imagem_url FROM novidades WHERE id = ?", id) : null;
+  const imagem = await guardarImagem(form, "novidades", atual?.imagem_url ?? null);
+  const v = [texto(form, "titulo"), texto(form, "conteudo"), imagem, texto(form, "publicado_em") ?? new Date().toISOString().slice(0, 10), bool(form, "ativo")];
+  if (id) await executar("UPDATE novidades SET titulo=?, conteudo=?, imagem_url=?, publicado_em=?, ativo=? WHERE id=?", ...v, id);
+  else await executar("INSERT INTO novidades (titulo, conteudo, imagem_url, publicado_em, ativo, id) VALUES (?,?,?,?,?,?)", ...v, novoId());
+  revalidatePath("/", "layout");
+  redirect("/admin/novidades");
+}
+
+export async function apagarNovidade(form: FormData) {
+  await exigirAdmin();
+  await executar("DELETE FROM novidades WHERE id = ?", texto(form, "id"));
+  revalidatePath("/", "layout");
+  redirect("/admin/novidades");
+}
+
+// ---------- restaurante e pontos ----------
+export async function guardarRestaurante(form: FormData) {
+  await exigirAdmin();
+  const campos = ["nome", "slogan", "morada", "telefone", "email", "horario", "instagram", "mapa_url"];
+  await executar(
+    `UPDATE restaurante SET ${campos.map((c) => `${c}=?`).join(", ")} WHERE id = 1`,
+    ...campos.map((c) => (c === "nome" ? texto(form, c) ?? "Restaurante" : texto(form, c)))
+  );
+  revalidatePath("/", "layout");
+  redirect("/admin/restaurante?guardado=1");
+}
+
+export async function guardarPontos(form: FormData) {
+  await exigirAdmin();
+  await executar(
+    "UPDATE definicoes_pontos SET pontos_por_euro=?, pontos_para_resgate=?, valor_resgate_eur=?, pontos_quem_convida=?, premio_amigo=? WHERE id = 1",
+    numero(form, "pontos_por_euro") ?? 1,
+    Math.round(numero(form, "pontos_para_resgate") ?? 100),
+    numero(form, "valor_resgate_eur") ?? 5,
+    Math.round(numero(form, "pontos_quem_convida") ?? 0),
+    texto(form, "premio_amigo") ?? ""
+  );
+  revalidatePath("/", "layout");
+  redirect("/admin/pontos?guardado=1");
+}

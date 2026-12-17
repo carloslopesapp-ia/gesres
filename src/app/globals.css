@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-salmao-50: #fff4f1;
+  --color-salmao-100: #ffe5de;
+  --color-salmao-200: #ffcbbd;
+  --color-salmao-400: #ff8a6b;
+  --color-salmao-500: #ff6b47;
+  --color-salmao-600: #ec4f2a;
+  --color-salmao-700: #c63d1d;
+  --color-tinta: #14141f;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-xl2: 1.25rem;
+}
+
+body {
+  background: #f7f7f9;
+  color: var(--color-tinta);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--color-salmao-500);
+}
