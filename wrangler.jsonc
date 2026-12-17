@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "gesres-db",
       // Substituir pelo id devolvido por: npx wrangler d1 create gesres-db
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2ec4b719-7d89-4840-887f-5ea26be5b171",
       "migrations_dir": "migrations"
     }
   ],
