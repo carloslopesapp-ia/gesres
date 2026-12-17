@@ -321,3 +321,16 @@ export async function enviarMarketing(form: FormData) {
   });
   redirect(`/admin/marketing?enviada=${id}`);
 }
+
+export async function apagarCampanhas(form: FormData) {
+  await exigirAdmin();
+  const ids = form.getAll("ids").map(String).filter(Boolean).slice(0, 100);
+  if (ids.length === 0) redirect("/admin/marketing");
+  const marcas = ids.map(() => "?").join(",");
+  const base = await db();
+  const ops = [];
+  if (form.get("do_sino") === "on") ops.push(base.prepare(`DELETE FROM notificacoes WHERE campanha_id IN (${marcas})`).bind(...ids));
+  ops.push(base.prepare(`DELETE FROM campanhas WHERE id IN (${marcas})`).bind(...ids));
+  await base.batch(ops);
+  redirect(`/admin/marketing?apagadas=${ids.length}`);
+}
