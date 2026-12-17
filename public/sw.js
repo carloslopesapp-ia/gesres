@@ -1,5 +1,5 @@
 // Service worker simples: guarda páginas e imagens para abrir a app sem rede.
-const CACHE = "gesres-v1";
+const CACHE = "gesres-v2";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/menu", "/promocoes", "/novidades", "/contactos"])).catch(() => {}));
@@ -34,4 +34,31 @@ self.addEventListener("fetch", (e) => {
         .catch(() => caches.match(request).then((r) => r || caches.match("/")))
     );
   }
+});
+
+// Notificações push enviadas pelo backoffice (Marketing)
+self.addEventListener("push", (e) => {
+  let dados = { titulo: "Novidade", mensagem: "", link: "/notificacoes" };
+  try {
+    dados = { ...dados, ...e.data.json() };
+  } catch {}
+  e.waitUntil(
+    self.registration.showNotification(dados.titulo, {
+      body: dados.mensagem,
+      icon: "/icone-192.png",
+      badge: "/icone-192.png",
+      data: { link: dados.link || "/notificacoes" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const destino = e.notification.data?.link || "/notificacoes";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
+      for (const c of lista) if ("focus" in c) return c.navigate(destino).then((w) => w && w.focus());
+      return self.clients.openWindow(destino);
+    })
+  );
 });

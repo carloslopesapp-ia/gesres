@@ -296,3 +296,28 @@ export async function marcarReservaUsada(form: FormData) {
   }
   redirect(voltar.includes("?") ? `${voltar}&ok=reserva` : `${voltar}?ok=reserva`);
 }
+
+// ---------- marketing ----------
+export async function enviarMarketing(form: FormData) {
+  await exigirAdmin();
+  const { enviarCampanha } = await import("@/lib/marketing");
+  const { origem } = await import("@/lib/origem");
+  const tipo = texto(form, "publico") ?? "todos";
+  const publico =
+    tipo === "cliente"
+      ? { tipo: "cliente" as const, clienteId: texto(form, "cliente_id") ?? "" }
+      : tipo === "idade"
+        ? { tipo: "idade" as const, min: numero(form, "idade_min"), max: numero(form, "idade_max") }
+        : { tipo: "todos" as const };
+  const id = await enviarCampanha({
+    titulo: texto(form, "titulo") ?? "",
+    mensagem: texto(form, "mensagem") ?? "",
+    link: texto(form, "link"),
+    publico,
+    app: form.get("canal_app") === "on",
+    push: form.get("canal_push") === "on",
+    email: form.get("canal_email") === "on",
+    base: await origem(),
+  });
+  redirect(`/admin/marketing?enviada=${id}`);
+}

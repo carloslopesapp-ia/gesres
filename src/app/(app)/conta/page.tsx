@@ -6,7 +6,7 @@ import { definicoesPontos, restaurante } from "@/lib/consultas";
 import { origem } from "@/lib/origem";
 import { euros } from "@/lib/tipos";
 import { Partilhar } from "@/components/app/partilhar";
-import { sairCliente } from "./acoes";
+import { guardarNascimento, sairCliente } from "./acoes";
 import { cancelarReserva } from "../promocoes/acoes";
 
 export const metadata = { title: "Cartão de pontos" };
@@ -25,8 +25,8 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
      WHERE r.utilizador_id = ? AND r.estado = 'pendente' ORDER BY r.criado_em DESC`,
     u.id
   );
-  const extra = (await um<{ codigo_convite: string; premio_boas_vindas: string | null; premio_usado: number }>(
-    "SELECT codigo_convite, premio_boas_vindas, premio_usado FROM utilizadores WHERE id = ?",
+  const extra = (await um<{ codigo_convite: string; premio_boas_vindas: string | null; premio_usado: number; data_nascimento: string | null }>(
+    "SELECT codigo_convite, premio_boas_vindas, premio_usado, data_nascimento FROM utilizadores WHERE id = ?",
     u.id
   ))!;
   const movimentos = await todos<Movimento>("SELECT * FROM movimentos_pontos WHERE utilizador_id = ? ORDER BY criado_em DESC LIMIT 20", u.id);
@@ -87,6 +87,17 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
           <p className="text-sm text-zinc-500">O funcionário lê este código para somar pontos ou aplicar o teu desconto.</p>
         </div>
       </section>
+
+      {!extra.data_nascimento && (
+        <form action={guardarNascimento} className="mt-4 rounded-3xl bg-amber-50 p-4">
+          <p className="font-bold">🎂 Quando fazes anos?</p>
+          <p className="text-sm text-zinc-600">Indica a tua data de nascimento para receberes ofertas especiais.</p>
+          <div className="mt-3 flex gap-2">
+            <input name="data_nascimento" type="date" required className="flex-1 rounded-2xl border-0 bg-white px-4 py-3 outline-none ring-1 ring-amber-200 focus:ring-2 focus:ring-salmao-400" />
+            <button className="rounded-full bg-tinta px-5 text-sm font-bold text-white">Guardar</button>
+          </div>
+        </form>
+      )}
 
       {extra.premio_boas_vindas && !extra.premio_usado && (
         <section className="mt-4 flex items-center gap-4 rounded-3xl bg-salmao-50 p-4">

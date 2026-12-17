@@ -19,9 +19,11 @@ export async function registarCliente(_: EstadoForm, form: FormData): Promise<Es
   const telefone = texto(form, "telefone");
   const password = String(form.get("password") ?? "");
   const convite = texto(form, "convite")?.toUpperCase();
+  const nascimento = texto(form, "data_nascimento");
 
   if (!nome) return { erro: "Diz-nos o teu nome." };
   if (!email || !email.includes("@")) return { erro: "Indica um email válido." };
+  if (!dataValida(nascimento)) return { erro: "Indica uma data de nascimento válida." };
   if (password.length < 8) return { erro: "A password precisa de pelo menos 8 caracteres." };
   if (await um("SELECT id FROM utilizadores WHERE email = ?", email)) return { erro: "Já existe uma conta com este email. Entra com ela." };
 
@@ -34,10 +36,10 @@ export async function registarCliente(_: EstadoForm, form: FormData): Promise<Es
   const operacoes = [
     base
       .prepare(
-        `INSERT INTO utilizadores (id, email, nome, telefone, password_hash, papel, codigo_convite, convidado_por, premio_boas_vindas)
-         VALUES (?, ?, ?, ?, ?, 'cliente', ?, ?, ?)`
+        `INSERT INTO utilizadores (id, email, nome, telefone, password_hash, papel, codigo_convite, convidado_por, premio_boas_vindas, data_nascimento)
+         VALUES (?, ?, ?, ?, ?, 'cliente', ?, ?, ?, ?)`
       )
-      .bind(id, email, nome, telefone, await hashPassword(password), gerarCodigoConvite(), padrinho?.id ?? null, padrinho ? regras.premio_amigo : null),
+      .bind(id, email, nome, telefone, await hashPassword(password), gerarCodigoConvite(), padrinho?.id ?? null, padrinho ? regras.premio_amigo : null, nascimento),
   ];
   if (padrinho && regras.pontos_quem_convida > 0) {
     operacoes.push(
@@ -50,6 +52,23 @@ export async function registarCliente(_: EstadoForm, form: FormData): Promise<Es
   await base.batch(operacoes);
   await criarSessao(id);
   redirect("/conta?bemvindo=1");
+}
+
+function dataValida(d: string | null): d is string {
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const ano = Number(d.slice(0, 4));
+  const atual = new Date().getFullYear();
+  return ano > atual - 120 && ano <= atual && !Number.isNaN(Date.parse(d));
+}
+
+export async function guardarNascimento(form: FormData) {
+  const { utilizadorAtual } = await import("@/lib/auth");
+  const { executar } = await import("@/lib/db");
+  const u = await utilizadorAtual();
+  if (!u) redirect("/entrar");
+  const d = texto(form, "data_nascimento");
+  if (dataValida(d)) await executar("UPDATE utilizadores SET data_nascimento = ? WHERE id = ?", d, u.id);
+  redirect("/conta");
 }
 
 export async function entrarCliente(_: EstadoForm, form: FormData): Promise<EstadoForm> {

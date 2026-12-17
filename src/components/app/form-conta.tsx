@@ -22,6 +22,12 @@ export function FormConta({ modo, convite }: { modo: "registar" | "entrar"; conv
     <form action={acao} className="space-y-3">
       {modo === "registar" && <input name="nome" required placeholder="Nome" autoComplete="name" className={input} />}
       <input name="email" type="email" required placeholder="Email" autoComplete="email" className={input} />
+      {modo === "registar" && (
+        <label className="block">
+          <span className="mb-1 ml-4 block text-xs font-semibold text-zinc-500">Data de nascimento 🎂</span>
+          <input name="data_nascimento" type="date" required max={new Date().toISOString().slice(0, 10)} className={input} />
+        </label>
+      )}
       {modo === "registar" && <input name="telefone" type="tel" placeholder="Telemóvel (opcional)" autoComplete="tel" className={input} />}
       <input
         name="password"
