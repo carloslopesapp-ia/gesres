@@ -230,3 +230,51 @@ export async function guardarPontos(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/admin/pontos?guardado=1");
 }
+
+// ---------- clientes e pontos ----------
+async function movimentar(utilizadorId: string, tipo: string, pontos: number, valor: number | null, descricao: string) {
+  const base = await db();
+  await base.batch([
+    base.prepare("UPDATE utilizadores SET pontos = MAX(0, pontos + ?) WHERE id = ?").bind(pontos, utilizadorId),
+    base
+      .prepare("INSERT INTO movimentos_pontos (id, utilizador_id, tipo, pontos, valor_eur, descricao) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(novoId(), utilizadorId, tipo, pontos, valor, descricao),
+  ]);
+}
+
+export async function registarCompra(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id")!;
+  const valor = numero(form, "valor") ?? 0;
+  const regras = (await um<{ pontos_por_euro: number }>("SELECT pontos_por_euro FROM definicoes_pontos WHERE id = 1"))!;
+  const pontos = Math.floor(valor * regras.pontos_por_euro);
+  if (valor > 0 && pontos > 0) await movimentar(id, "compra", pontos, valor, `Compra de ${valor.toFixed(2).replace(".", ",")} €`);
+  redirect(`/admin/clientes/${id}?ok=compra&pontos=${pontos}`);
+}
+
+export async function resgatarDesconto(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id")!;
+  const regras = (await um<{ pontos_para_resgate: number; valor_resgate_eur: number }>(
+    "SELECT pontos_para_resgate, valor_resgate_eur FROM definicoes_pontos WHERE id = 1"
+  ))!;
+  const cliente = await um<{ pontos: number }>("SELECT pontos FROM utilizadores WHERE id = ?", id);
+  if (!cliente || cliente.pontos < regras.pontos_para_resgate) redirect(`/admin/clientes/${id}?erro=pontos`);
+  await movimentar(id, "resgate", -regras.pontos_para_resgate, regras.valor_resgate_eur, `Desconto de ${regras.valor_resgate_eur.toFixed(2).replace(".", ",")} €`);
+  redirect(`/admin/clientes/${id}?ok=resgate`);
+}
+
+export async function ajustarPontos(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id")!;
+  const pontos = Math.round(numero(form, "pontos") ?? 0);
+  if (pontos !== 0) await movimentar(id, "ajuste", pontos, null, texto(form, "motivo") ?? "Ajuste manual");
+  redirect(`/admin/clientes/${id}?ok=ajuste`);
+}
+
+export async function marcarPremioUsado(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id")!;
+  await executar("UPDATE utilizadores SET premio_usado = 1 WHERE id = ?", id);
+  redirect(`/admin/clientes/${id}?ok=premio`);
+}

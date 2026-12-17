@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { restaurante } from "@/lib/consultas";
+import { utilizadorAtual } from "@/lib/auth";
 import { NavInferior } from "@/components/app/nav-inferior";
 import { RegistarSW } from "@/components/app/registar-sw";
 
 export const dynamic = "force-dynamic";
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
-  const r = await restaurante();
+  const [r, u] = await Promise.all([restaurante(), utilizadorAtual()]);
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <header className="sticky top-0 z-20 border-b border-zinc-100 bg-white/80 backdrop-blur-lg">
@@ -19,7 +20,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
             href="/conta"
             className="rounded-full bg-tinta px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700"
           >
-            ⭐ Os meus pontos
+            {u ? `⭐ ${u.pontos} pontos` : "⭐ Entrar no clube"}
           </Link>
         </div>
       </header>

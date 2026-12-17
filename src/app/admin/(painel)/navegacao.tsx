@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin/ementas", rotulo: "Ementas", icone: "📋" },
   { href: "/admin/promocoes", rotulo: "Promoções", icone: "🔥" },
   { href: "/admin/novidades", rotulo: "Novidades", icone: "✨" },
+  { href: "/admin/clientes", rotulo: "Clientes", icone: "👥" },
   { href: "/admin/tags", rotulo: "Restrições", icone: "🏷️" },
   { href: "/admin/pontos", rotulo: "Pontos", icone: "⭐" },
   { href: "/admin/restaurante", rotulo: "Restaurante", icone: "📍" },
