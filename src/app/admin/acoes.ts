@@ -278,3 +278,21 @@ export async function marcarPremioUsado(form: FormData) {
   await executar("UPDATE utilizadores SET premio_usado = 1 WHERE id = ?", id);
   redirect(`/admin/clientes/${id}?ok=premio`);
 }
+
+// ---------- reservas de promoções ----------
+export async function marcarReservaUsada(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id")!;
+  const voltar = texto(form, "voltar") ?? "/admin/reservas";
+  const r = await um<{ utilizador_id: string; titulo: string; preco: number | null; estado: string }>(
+    `SELECT r.utilizador_id, r.estado, p.titulo, p.preco_promocional AS preco FROM reservas r JOIN promocoes p ON p.id = r.promocao_id WHERE r.id = ?`,
+    id
+  );
+  if (r && r.estado === "pendente") {
+    await executar("UPDATE reservas SET estado = 'usada', usado_em = datetime('now') WHERE id = ?", id);
+    const regras = (await um<{ pontos_por_euro: number }>("SELECT pontos_por_euro FROM definicoes_pontos WHERE id = 1"))!;
+    const pontos = Math.floor((r.preco ?? 0) * regras.pontos_por_euro);
+    if (pontos > 0) await movimentar(r.utilizador_id, "compra", pontos, r.preco, `Promoção: ${r.titulo}`);
+  }
+  redirect(voltar.includes("?") ? `${voltar}&ok=reserva` : `${voltar}?ok=reserva`);
+}

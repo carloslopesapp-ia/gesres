@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ajustarPontos, marcarPremioUsado, registarCompra, resgatarDesconto } from "@/app/admin/acoes";
+import { ajustarPontos, marcarPremioUsado, marcarReservaUsada, registarCompra, resgatarDesconto } from "@/app/admin/acoes";
 import { todos, um } from "@/lib/db";
 import { euros, type DefinicoesPontos } from "@/lib/tipos";
 import { Botao, Cartao } from "@/components/ui";
@@ -24,6 +24,7 @@ const MENSAGENS: Record<string, string> = {
   resgate: "✓ Desconto aplicado. Desconta o valor na conta do cliente.",
   ajuste: "✓ Pontos ajustados",
   premio: "✓ Prémio de boas-vindas entregue",
+  reserva: "✓ Reserva usada e pontos somados",
 };
 
 const input = "w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-salmao-400 focus:ring-4 focus:ring-salmao-100";
@@ -38,6 +39,11 @@ export default async function FichaCliente({ params, searchParams }: { params: P
   if (!c) notFound();
   const d = (await um<DefinicoesPontos>("SELECT * FROM definicoes_pontos WHERE id = 1"))!;
   const movimentos = await todos<Movimento>("SELECT * FROM movimentos_pontos WHERE utilizador_id = ? ORDER BY criado_em DESC LIMIT 30", id);
+  const reservas = await todos<{ id: string; codigo: string; titulo: string; preco: number | null }>(
+    `SELECT r.id, r.codigo, p.titulo, p.preco_promocional AS preco FROM reservas r JOIN promocoes p ON p.id = r.promocao_id
+     WHERE r.utilizador_id = ? AND r.estado = 'pendente' ORDER BY r.criado_em`,
+    id
+  );
   const podeResgatar = c.pontos >= d.pontos_para_resgate;
 
   return (
@@ -75,6 +81,27 @@ export default async function FichaCliente({ params, searchParams }: { params: P
             <input type="hidden" name="id" value={c.id} />
             <Botao>Marcar como entregue</Botao>
           </form>
+        </Cartao>
+      )}
+
+      {reservas.length > 0 && (
+        <Cartao className="mb-4">
+          <p className="mb-3 font-semibold">🎟️ Promoções reservadas</p>
+          <div className="space-y-2">
+            {reservas.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-zinc-50 p-3">
+                <span className="rounded-lg bg-tinta px-2.5 py-1 font-mono text-sm font-bold text-white">{r.codigo}</span>
+                <span className="flex-1 text-sm font-medium">
+                  {r.titulo} · {euros(r.preco)}
+                </span>
+                <form action={marcarReservaUsada}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="voltar" value={`/admin/clientes/${c.id}`} />
+                  <Botao>Marcar como usada</Botao>
+                </form>
+              </div>
+            ))}
+          </div>
         </Cartao>
       )}
 

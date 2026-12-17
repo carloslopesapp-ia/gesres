@@ -7,6 +7,7 @@ import { origem } from "@/lib/origem";
 import { euros } from "@/lib/tipos";
 import { Partilhar } from "@/components/app/partilhar";
 import { sairCliente } from "./acoes";
+import { cancelarReserva } from "../promocoes/acoes";
 
 export const metadata = { title: "Cartão de pontos" };
 
@@ -14,11 +15,16 @@ type Movimento = { id: string; tipo: string; pontos: number; valor_eur: number |
 
 const ICONES: Record<string, string> = { compra: "🍣", resgate: "🎁", convite: "🤝", ajuste: "✏️" };
 
-export default async function Conta({ searchParams }: { searchParams: Promise<{ bemvindo?: string }> }) {
+export default async function Conta({ searchParams }: { searchParams: Promise<{ bemvindo?: string; reserva?: string }> }) {
   const [u, d, r] = await Promise.all([utilizadorAtual(), definicoesPontos(), restaurante()]);
   if (!u) return <ComoFunciona nome={r.nome} d={d} />;
 
-  const { bemvindo } = await searchParams;
+  const { bemvindo, reserva } = await searchParams;
+  const reservas = await todos<{ id: string; codigo: string; titulo: string; preco_promocional: number | null; data_fim: string | null }>(
+    `SELECT r.id, r.codigo, p.titulo, p.preco_promocional, p.data_fim FROM reservas r JOIN promocoes p ON p.id = r.promocao_id
+     WHERE r.utilizador_id = ? AND r.estado = 'pendente' ORDER BY r.criado_em DESC`,
+    u.id
+  );
   const extra = (await um<{ codigo_convite: string; premio_boas_vindas: string | null; premio_usado: number }>(
     "SELECT codigo_convite, premio_boas_vindas, premio_usado FROM utilizadores WHERE id = ?",
     u.id
@@ -61,7 +67,7 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
             </>
           ) : (
             <>
-              Faltam <b className="text-white">{faltam} pontos</b> para {euros(d.valor_resgate_eur)} de desconto.
+              Faltam <b className="text-white">{faltam} {faltam === 1 ? "ponto" : "pontos"}</b> para {euros(d.valor_resgate_eur)} de desconto.
             </>
           )}
         </p>
@@ -81,6 +87,30 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
           <div>
             <p className="font-bold">Prémio de boas-vindas</p>
             <p className="text-sm text-zinc-600">{extra.premio_boas_vindas}. Mostra o cartão na tua próxima visita.</p>
+          </div>
+        </section>
+      )}
+
+      {reservas.length > 0 && (
+        <section id="reservas" className="mt-6 scroll-mt-20">
+          <h2 className="text-xl font-extrabold">As minhas reservas</h2>
+          {reserva && <p className="mt-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">✓ Promoção reservada! Mostra o código no restaurante.</p>}
+          <div className="mt-3 space-y-3">
+            {reservas.map((r) => (
+              <div key={r.id} className="flex items-center gap-4 rounded-3xl border-2 border-dashed border-salmao-200 p-4">
+                <div className="flex-1">
+                  <p className="font-bold">{r.titulo}</p>
+                  <p className="text-sm text-zinc-500">
+                    {euros(r.preco_promocional)} {r.data_fim && `· até ${new Date(r.data_fim).toLocaleDateString("pt-PT")}`}
+                  </p>
+                  <form action={cancelarReserva}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className="mt-1 text-xs font-semibold text-zinc-400 hover:text-zinc-600">Cancelar reserva</button>
+                  </form>
+                </div>
+                <span className="rounded-2xl bg-tinta px-3 py-2 font-mono text-lg font-bold tracking-wider text-white">{r.codigo}</span>
+              </div>
+            ))}
           </div>
         </section>
       )}

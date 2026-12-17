@@ -58,7 +58,7 @@ export function CartaoDestaque({ item }: { item: ItemComTags }) {
   );
 }
 
-export function CartaoPromocao({ promo }: { promo: Promocao }) {
+export function CartaoPromocao({ promo, acao }: { promo: Promocao; acao?: React.ReactNode }) {
   const desconto =
     promo.preco_original && promo.preco_promocional
       ? Math.round((1 - promo.preco_promocional / promo.preco_original) * 100)
@@ -86,6 +86,7 @@ export function CartaoPromocao({ promo }: { promo: Promocao }) {
           </div>
         </div>
         {promo.data_fim && <p className="mt-3 text-xs text-white/50">Válida até {new Date(promo.data_fim).toLocaleDateString("pt-PT")}</p>}
+        {acao && <div className="mt-4">{acao}</div>}
       </div>
     </article>
   );

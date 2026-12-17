@@ -11,7 +11,8 @@ export default async function Inicio() {
       (SELECT COUNT(*) FROM ementas) AS ementas,
       (SELECT COUNT(*) FROM promocoes WHERE ativo=1) AS promocoes,
       (SELECT COUNT(*) FROM novidades WHERE ativo=1) AS novidades,
-      (SELECT COUNT(*) FROM utilizadores WHERE papel='cliente') AS clientes`);
+      (SELECT COUNT(*) FROM utilizadores WHERE papel='cliente') AS clientes,
+      (SELECT COUNT(*) FROM reservas WHERE estado='pendente') AS reservas`);
   const blocos = [
     { rotulo: "Pratos", valor: c.pratos, href: "/admin/itens?tipo=prato", icone: "🍣" },
     { rotulo: "Bebidas", valor: c.bebidas, href: "/admin/itens?tipo=bebida", icone: "🍵" },
@@ -19,6 +20,8 @@ export default async function Inicio() {
     { rotulo: "Ementas", valor: c.ementas, href: "/admin/ementas", icone: "📋" },
     { rotulo: "Promoções ativas", valor: c.promocoes, href: "/admin/promocoes", icone: "🔥" },
     { rotulo: "Novidades", valor: c.novidades, href: "/admin/novidades", icone: "✨" },
+    { rotulo: "Reservas por usar", valor: c.reservas, href: "/admin/reservas", icone: "🎟️" },
+    { rotulo: "Clientes", valor: c.clientes, href: "/admin/clientes", icone: "👥" },
   ];
   return (
     <>
@@ -34,13 +37,6 @@ export default async function Inicio() {
           </Link>
         ))}
       </div>
-      <Cartao className="mt-6 flex items-center justify-between bg-gradient-to-r from-salmao-500 to-salmao-400 text-white">
-        <div>
-          <p className="text-sm opacity-90">Clientes registados</p>
-          <p className="text-3xl font-bold">{c.clientes}</p>
-        </div>
-        <span className="text-4xl">⭐</span>
-      </Cartao>
     </>
   );
 }
