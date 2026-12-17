@@ -10,6 +10,15 @@ const input =
 export function FormConta({ modo, convite }: { modo: "registar" | "entrar"; convite?: string }) {
   const [estado, acao, pendente] = useActionState(modo === "registar" ? registarCliente : entrarCliente, undefined);
   return (
+    <>
+    <div className="mb-6 grid grid-cols-2 rounded-full bg-zinc-100 p-1">
+      <Link href="/entrar" className={`rounded-full py-2.5 text-center text-sm font-bold transition ${modo === "entrar" ? "bg-white shadow" : "text-zinc-500"}`}>
+        Entrar
+      </Link>
+      <Link href={convite ? `/registar?convite=${convite}` : "/registar"} className={`rounded-full py-2.5 text-center text-sm font-bold transition ${modo === "registar" ? "bg-white shadow" : "text-zinc-500"}`}>
+        Criar conta
+      </Link>
+    </div>
     <form action={acao} className="space-y-3">
       {modo === "registar" && <input name="nome" required placeholder="Nome" autoComplete="name" className={input} />}
       <input name="email" type="email" required placeholder="Email" autoComplete="email" className={input} />
@@ -42,5 +51,6 @@ export function FormConta({ modo, convite }: { modo: "registar" | "entrar"; conv
         )}
       </p>
     </form>
+    </>
   );
 }

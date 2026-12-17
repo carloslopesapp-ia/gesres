@@ -45,6 +45,13 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
     <>
       {bemvindo && <p className="mb-4 rounded-3xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">🎉 Conta criada! Mostra o teu cartão no balcão para juntar pontos.</p>}
 
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-2xl font-extrabold tracking-tight">Olá, {(u.nome ?? "").split(" ")[0] || "cliente"} 👋</h1>
+        <form action={sairCliente}>
+          <button className="rounded-full border border-red-200 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50">↩ Sair</button>
+        </form>
+      </div>
+
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-tinta via-zinc-800 to-zinc-700 p-6 text-white shadow-xl">
         <span className="absolute -right-8 -top-8 text-[8rem] opacity-10">🍣</span>
         <div className="flex items-start justify-between">
@@ -148,8 +155,8 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
         )}
       </section>
 
-      <form action={sairCliente} className="mt-8 text-center">
-        <button className="text-sm font-semibold text-zinc-400 hover:text-zinc-600">Terminar sessão</button>
+      <form action={sairCliente} className="mt-8">
+        <button className="w-full rounded-full border border-red-200 py-3 text-sm font-bold text-red-600 hover:bg-red-50">↩ Terminar sessão</button>
       </form>
     </>
   );

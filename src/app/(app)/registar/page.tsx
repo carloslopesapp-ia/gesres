@@ -10,7 +10,7 @@ export default async function Registar({ searchParams }: { searchParams: Promise
   const { convite } = await searchParams;
   const regras = await definicoesPontos();
   return (
-    <div className="mx-auto max-w-sm pt-4">
+    <div className="mx-auto max-w-sm pt-2">
       <h1 className="text-3xl font-extrabold tracking-tight">Junta-te ao clube ⭐</h1>
       <p className="mt-1 text-zinc-500">Ganha pontos a cada visita e acede a promoções exclusivas.</p>
       {convite && (
