@@ -36,10 +36,10 @@ export async function registarCliente(_: EstadoForm, form: FormData): Promise<Es
   const operacoes = [
     base
       .prepare(
-        `INSERT INTO utilizadores (id, email, nome, telefone, password_hash, papel, codigo_convite, convidado_por, premio_boas_vindas, data_nascimento)
-         VALUES (?, ?, ?, ?, ?, 'cliente', ?, ?, ?, ?)`
+        `INSERT INTO utilizadores (id, email, nome, telefone, password_hash, papel, codigo_convite, convidado_por, premio_boas_vindas, data_nascimento, token_emails)
+         VALUES (?, ?, ?, ?, ?, 'cliente', ?, ?, ?, ?, ?)`
       )
-      .bind(id, email, nome, telefone, await hashPassword(password), gerarCodigoConvite(), padrinho?.id ?? null, padrinho ? regras.premio_amigo : null, nascimento),
+      .bind(id, email, nome, telefone, await hashPassword(password), gerarCodigoConvite(), padrinho?.id ?? null, padrinho ? regras.premio_amigo : null, nascimento, crypto.randomUUID().replace(/-/g, "")),
   ];
   if (padrinho && regras.pontos_quem_convida > 0) {
     operacoes.push(
@@ -84,4 +84,14 @@ export async function sairCliente() {
   await terminarSessao();
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+export async function mudarEmails(form: FormData) {
+  const { utilizadorAtual } = await import("@/lib/auth");
+  const { executar } = await import("@/lib/db");
+  const u = await utilizadorAtual();
+  if (!u) redirect("/entrar");
+  await executar("UPDATE utilizadores SET aceita_emails = ? WHERE id = ?", form.get("aceita") === "1" ? 1 : 0, u.id);
+  revalidatePath("/conta");
+  redirect("/conta");
 }

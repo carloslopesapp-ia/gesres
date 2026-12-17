@@ -16,6 +16,7 @@ type Cliente = {
   premio_usado: number;
   criado_em: string;
   padrinho: string | null;
+  aceita_emails: number;
 };
 type Movimento = { id: string; tipo: string; pontos: number; descricao: string | null; criado_em: string };
 
@@ -57,6 +58,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
           <p className="text-sm text-zinc-500">
             {c.email} {c.telefone && `· ${c.telefone}`} · cartão <span className="font-mono">{c.codigo_convite}</span>
             {c.padrinho && ` · convidado por ${c.padrinho}`}
+            {!c.aceita_emails && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600">📭 não recebe emails</span>}
           </p>
         </div>
         <div className="rounded-2xl bg-tinta px-5 py-3 text-white">

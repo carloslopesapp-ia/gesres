@@ -9,18 +9,18 @@ export type Publico =
   | { tipo: "cliente"; clienteId: string }
   | { tipo: "idade"; min: number | null; max: number | null };
 
-type Destinatario = { id: string; email: string; nome: string | null };
+type Destinatario = { id: string; email: string; nome: string | null; aceita_emails: number; token_emails: string | null };
 
 export async function destinatarios(p: Publico): Promise<Destinatario[]> {
-  if (p.tipo === "cliente") return todos<Destinatario>("SELECT id, email, nome FROM utilizadores WHERE id = ? AND papel = 'cliente'", p.clienteId);
+  if (p.tipo === "cliente") return todos<Destinatario>("SELECT id, email, nome, aceita_emails, token_emails FROM utilizadores WHERE id = ? AND papel = 'cliente'", p.clienteId);
   if (p.tipo === "idade")
     return todos<Destinatario>(
-      `SELECT id, email, nome FROM utilizadores WHERE papel = 'cliente' AND data_nascimento IS NOT NULL
+      `SELECT id, email, nome, aceita_emails, token_emails FROM utilizadores WHERE papel = 'cliente' AND data_nascimento IS NOT NULL
          AND ${IDADE_SQL} >= ? AND ${IDADE_SQL} <= ?`,
       p.min ?? 0,
       p.max ?? 150
     );
-  return todos<Destinatario>("SELECT id, email, nome FROM utilizadores WHERE papel = 'cliente'");
+  return todos<Destinatario>("SELECT id, email, nome, aceita_emails, token_emails FROM utilizadores WHERE papel = 'cliente'");
 }
 
 export async function descreverPublico(p: Publico) {
@@ -66,7 +66,7 @@ async function enviarPush(ids: string[], m: Mensagem) {
   return { enviados, erro: null };
 }
 
-function htmlEmail(m: Mensagem, nome: string | null, restaurante: string, base: string) {
+function htmlEmail(m: Mensagem, nome: string | null, restaurante: string, base: string, sair: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const link = m.link ? (m.link.startsWith("http") ? m.link : base + m.link) : base;
   return `<!doctype html><html><body style="margin:0;background:#f7f7f9;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif">
@@ -80,34 +80,64 @@ function htmlEmail(m: Mensagem, nome: string | null, restaurante: string, base: 
       <a href="${esc(link)}" style="display:inline-block;background:#ff6b47;color:#fff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:999px">Abrir a app</a>
     </td></tr>
   </table>
-  <p style="color:#a1a1aa;font-size:12px;margin-top:16px">Recebeste este email por seres membro do ${esc(restaurante)} Club.</p>
+  <p style="color:#a1a1aa;font-size:12px;margin-top:16px;line-height:1.6">Recebeste este email por seres membro do ${esc(restaurante)} Club.<br>
+  Não queres receber mais emails? <a href="${esc(sair)}" style="color:#71717a;text-decoration:underline">Deixar de receber</a></p>
   </td></tr></table></body></html>`;
 }
 
-async function enviarEmails(lista: Destinatario[], m: Mensagem, base: string) {
+async function enviarEmails(todosDest: Destinatario[], m: Mensagem, base: string) {
   const env = await cf();
   const remetente = (env.EMAIL_REMETENTE as string) || "";
-  if (!remetente || !env.EMAIL) return { enviados: 0, erro: "Email não configurado (falta o endereço de envio)" };
+  if (!remetente || !env.EMAIL) return { enviados: 0, saltados: 0, erro: "Email não configurado (falta o endereço de envio)" };
+  const lista = todosDest.filter((d) => d.aceita_emails);
+  const saltados = todosDest.length - lista.length;
+  // Garante que todos têm token para o link "Deixar de receber"
+  for (const d of lista)
+    if (!d.token_emails) {
+      d.token_emails = crypto.randomUUID().replace(/-/g, "");
+      await executar("UPDATE utilizadores SET token_emails = ? WHERE id = ?", d.token_emails, d.id);
+    }
   const r = await um<{ nome: string }>("SELECT nome FROM restaurante WHERE id = 1");
+  const nomeRest = r?.nome ?? "Restaurante";
+  const linkApp = m.link ? (m.link.startsWith("http") ? m.link : base + m.link) : base;
   let enviados = 0;
   let erro: string | null = null;
+  let semCabecalhos = false;
+
+  const enviarUm = async (d: Destinatario) => {
+    const sair = `${base}/emails/sair?t=${d.token_emails}`;
+    const sairDireto = `${base}/api/emails/sair?t=${d.token_emails}`;
+    const msg = {
+      from: { email: remetente, name: nomeRest },
+      to: d.email,
+      subject: m.titulo,
+      text: `${m.titulo}\n\n${m.mensagem}\n\n${linkApp}\n\n—\nNão queres receber mais emails? ${sair}`,
+      html: htmlEmail(m, d.nome, nomeRest, base, sair),
+    };
+    if (semCabecalhos) return env.EMAIL.send(msg);
+    try {
+      // Botão "Cancelar subscrição" do Gmail/Outlook (RFC 8058)
+      return await env.EMAIL.send({
+        ...msg,
+        headers: { "List-Unsubscribe": `<${sairDireto}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      });
+    } catch (e) {
+      // Se o serviço não aceitar estes cabeçalhos, envia sem eles
+      if (/header/i.test(String((e as Error)?.message))) {
+        semCabecalhos = true;
+        return env.EMAIL.send(msg);
+      }
+      throw e;
+    }
+  };
+
   for (let i = 0; i < lista.length; i += 10) {
-    const resultados = await Promise.allSettled(
-      lista.slice(i, i + 10).map((d) =>
-        env.EMAIL.send({
-          from: { email: remetente, name: r?.nome ?? "Restaurante" },
-          to: d.email,
-          subject: m.titulo,
-          text: `${m.titulo}\n\n${m.mensagem}\n\n${m.link ? (m.link.startsWith("http") ? m.link : base + m.link) : base}`,
-          html: htmlEmail(m, d.nome, r?.nome ?? "Restaurante", base),
-        })
-      )
-    );
+    const resultados = await Promise.allSettled(lista.slice(i, i + 10).map(enviarUm));
     enviados += resultados.filter((x) => x.status === "fulfilled").length;
     const falha = resultados.find((x) => x.status === "rejected") as PromiseRejectedResult | undefined;
     if (falha) erro = String(falha.reason?.message ?? falha.reason);
   }
-  return { enviados, erro };
+  return { enviados, saltados, erro };
 }
 
 export async function enviarCampanha(opts: Mensagem & { publico: Publico; app: boolean; push: boolean; email: boolean; base: string }) {
@@ -142,6 +172,7 @@ export async function enviarCampanha(opts: Mensagem & { publico: Publico; app: b
   if (opts.email && lista.length) {
     const r = await enviarEmails(lista, m, opts.base);
     emails = r.enviados;
+    if (r.saltados) erros.push(`${r.saltados} cliente(s) não querem emails`);
     if (r.erro) erros.push(r.erro);
   }
   await executar("UPDATE campanhas SET push_enviados = ?, emails_enviados = ?, erros = ? WHERE id = ?", push, emails, erros.join(" · ") || null, id);

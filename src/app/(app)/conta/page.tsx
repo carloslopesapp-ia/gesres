@@ -6,7 +6,7 @@ import { definicoesPontos, restaurante } from "@/lib/consultas";
 import { origem } from "@/lib/origem";
 import { euros } from "@/lib/tipos";
 import { Partilhar } from "@/components/app/partilhar";
-import { guardarNascimento, sairCliente } from "./acoes";
+import { guardarNascimento, mudarEmails, sairCliente } from "./acoes";
 import { cancelarReserva } from "../promocoes/acoes";
 
 export const metadata = { title: "Cartão de pontos" };
@@ -25,8 +25,8 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
      WHERE r.utilizador_id = ? AND r.estado = 'pendente' ORDER BY r.criado_em DESC`,
     u.id
   );
-  const extra = (await um<{ codigo_convite: string; premio_boas_vindas: string | null; premio_usado: number; data_nascimento: string | null }>(
-    "SELECT codigo_convite, premio_boas_vindas, premio_usado, data_nascimento FROM utilizadores WHERE id = ?",
+  const extra = (await um<{ codigo_convite: string; premio_boas_vindas: string | null; premio_usado: number; data_nascimento: string | null; aceita_emails: number }>(
+    "SELECT codigo_convite, premio_boas_vindas, premio_usado, data_nascimento, aceita_emails FROM utilizadores WHERE id = ?",
     u.id
   ))!;
   const movimentos = await todos<Movimento>("SELECT * FROM movimentos_pontos WHERE utilizador_id = ? ORDER BY criado_em DESC LIMIT 20", u.id);
@@ -164,6 +164,23 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="mt-8 flex items-center gap-3 rounded-3xl bg-white p-4 shadow-sm">
+        <span className="text-2xl">{extra.aceita_emails ? "📬" : "📭"}</span>
+        <div className="flex-1">
+          <p className="font-bold">Receber emails de promoções</p>
+          <p className="text-xs text-zinc-500">{extra.aceita_emails ? "Ligado: recebes promoções e novidades por email." : "Desligado: não recebes emails de marketing."}</p>
+        </div>
+        <form action={mudarEmails}>
+          <input type="hidden" name="aceita" value={extra.aceita_emails ? "0" : "1"} />
+          <button
+            aria-label={extra.aceita_emails ? "Desligar emails" : "Ligar emails"}
+            className={`relative h-7 w-12 rounded-full transition ${extra.aceita_emails ? "bg-emerald-500" : "bg-zinc-300"}`}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${extra.aceita_emails ? "left-6" : "left-1"}`} />
+          </button>
+        </form>
       </section>
 
       <form action={sairCliente} className="mt-8">
