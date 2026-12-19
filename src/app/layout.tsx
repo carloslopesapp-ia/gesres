@@ -4,6 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Gesres · Sushi",
   description: "Gestão e app do restaurante de sushi",
+  appleWebApp: { capable: true, title: "Sushi", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
