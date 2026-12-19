@@ -5,6 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Sushi · Menu, promoções e pontos",
     short_name: "Sushi",
     description: "Menu, promoções, novidades e cartão de pontos do restaurante.",
+    id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
