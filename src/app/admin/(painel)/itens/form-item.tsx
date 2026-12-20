@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { apagarItem, guardarItem } from "@/app/admin/acoes";
-import { TIPOS, type Item, type Tag, type TipoItem } from "@/lib/tipos";
+import { TIPOS, type Categoria, type Item, type Tag, type TipoItem } from "@/lib/tipos";
 import { AreaTexto, BarraAcoes, Botao, Campo, CampoImagem, Cartao, Interruptor } from "@/components/ui";
 
-export function FormItem({ item, tipo, tags, tagsItem = [] }: { item?: Item; tipo: TipoItem; tags: Tag[]; tagsItem?: string[] }) {
+export function FormItem({ item, tipo, tags, categorias, tagsItem = [] }: { item?: Item; tipo: TipoItem; tags: Tag[]; categorias: Categoria[]; tagsItem?: string[] }) {
   return (
     <Cartao>
       <form action={guardarItem} className="space-y-5">
@@ -13,7 +13,7 @@ export function FormItem({ item, tipo, tags, tagsItem = [] }: { item?: Item; tip
           <Campo rotulo="Preço (€)" name="preco" type="number" step="0.01" min="0" required defaultValue={item?.preco} placeholder="0,00" />
         </div>
         <label className="block">
-          <span className="mb-1.5 block text-sm font-medium text-zinc-700">Categoria</span>
+          <span className="mb-1.5 block text-sm font-medium text-zinc-700">Tipo</span>
           <div className="flex flex-wrap gap-2">
             {TIPOS.map((t) => (
               <label key={t.valor} className="cursor-pointer">
@@ -24,6 +24,30 @@ export function FormItem({ item, tipo, tags, tagsItem = [] }: { item?: Item; tip
               </label>
             ))}
           </div>
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-zinc-700">Categoria</span>
+          <select
+            name="categoria_id"
+            defaultValue={item?.categoria_id ?? ""}
+            className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-salmao-400 focus:ring-4 focus:ring-salmao-100 sm:w-80"
+          >
+            <option value="">— Sem categoria —</option>
+            {TIPOS.map((t) => (
+              <optgroup key={t.valor} label={`${t.icone} ${t.plural}`}>
+                {categorias
+                  .filter((c) => c.tipo === t.valor)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.icone} {c.nome}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-zinc-500">
+            A categoria tem de ser do mesmo tipo. <Link href="/admin/categorias" className="font-semibold text-salmao-600">Gerir categorias</Link>
+          </span>
         </label>
         <AreaTexto rotulo="Descrição" name="descricao" defaultValue={item?.descricao ?? ""} placeholder="O que leva, quantas peças, etc." />
         <CampoImagem atual={item?.imagem_url} />

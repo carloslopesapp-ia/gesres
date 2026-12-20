@@ -1,5 +1,5 @@
 import { todos, um } from "./db";
-import type { DefinicoesPontos, Ementa, Item, Novidade, Promocao, Restaurante, Tag } from "./tipos";
+import type { Categoria, DefinicoesPontos, Ementa, Item, Novidade, Promocao, Restaurante, Tag } from "./tipos";
 
 export type ItemComTags = Item & { tags: Tag[] };
 
@@ -11,6 +11,10 @@ export async function restaurante() {
 
 export async function definicoesPontos() {
   return (await um<DefinicoesPontos>("SELECT * FROM definicoes_pontos WHERE id = 1"))!;
+}
+
+export async function categorias() {
+  return todos<Categoria>("SELECT * FROM categorias ORDER BY tipo, ordem, nome");
 }
 
 export async function tags() {

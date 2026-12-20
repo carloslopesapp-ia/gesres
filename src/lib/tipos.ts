@@ -17,7 +17,10 @@ export type Item = {
   imagem_url: string | null;
   ativo: number;
   destaque: number;
+  categoria_id: string | null;
 };
+
+export type Categoria = { id: string; tipo: TipoItem; nome: string; icone: string; ordem: number };
 
 export type Ementa = {
   id: string;

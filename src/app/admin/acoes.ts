@@ -77,14 +77,16 @@ export async function guardarItem(form: FormData) {
   const tipo = texto(form, "tipo") as TipoItem;
   const atual = id ? await um<{ imagem_url: string | null }>("SELECT imagem_url FROM itens WHERE id = ?", id) : null;
   const imagem = await guardarImagem(form, "itens", atual?.imagem_url ?? null);
-  const valores = [tipo, texto(form, "titulo"), texto(form, "descricao"), numero(form, "preco") ?? 0, imagem, bool(form, "ativo"), bool(form, "destaque")];
+  const categoria = texto(form, "categoria_id");
+  const catOk = categoria ? await um<{ id: string }>("SELECT id FROM categorias WHERE id = ? AND tipo = ?", categoria, tipo) : null;
+  const valores = [tipo, texto(form, "titulo"), texto(form, "descricao"), numero(form, "preco") ?? 0, imagem, bool(form, "ativo"), bool(form, "destaque"), catOk?.id ?? null];
   const itemId = id ?? novoId();
   const base = await db();
   const tags = form.getAll("tags").map(String);
   await base.batch([
     id
-      ? base.prepare("UPDATE itens SET tipo=?, titulo=?, descricao=?, preco=?, imagem_url=?, ativo=?, destaque=? WHERE id=?").bind(...valores, id)
-      : base.prepare("INSERT INTO itens (tipo, titulo, descricao, preco, imagem_url, ativo, destaque, id) VALUES (?,?,?,?,?,?,?,?)").bind(...valores, itemId),
+      ? base.prepare("UPDATE itens SET tipo=?, titulo=?, descricao=?, preco=?, imagem_url=?, ativo=?, destaque=?, categoria_id=? WHERE id=?").bind(...valores, id)
+      : base.prepare("INSERT INTO itens (tipo, titulo, descricao, preco, imagem_url, ativo, destaque, categoria_id, id) VALUES (?,?,?,?,?,?,?,?,?)").bind(...valores, itemId),
     base.prepare("DELETE FROM itens_tags WHERE item_id = ?").bind(itemId),
     ...tags.map((t) => base.prepare("INSERT INTO itens_tags (item_id, tag_id) VALUES (?, ?)").bind(itemId, t)),
   ]);
@@ -115,6 +117,24 @@ export async function apagarTag(form: FormData) {
   await exigirAdmin();
   await executar("DELETE FROM tags WHERE id = ?", texto(form, "id"));
   revalidatePath("/admin/tags");
+}
+
+// ---------- categorias ----------
+export async function guardarCategoria(form: FormData) {
+  await exigirAdmin();
+  const id = texto(form, "id");
+  const tipo = texto(form, "tipo") as TipoItem;
+  const v = [texto(form, "nome"), texto(form, "icone") ?? "🍽️", numero(form, "ordem") ?? 0];
+  if (id) await executar("UPDATE categorias SET nome=?, icone=?, ordem=? WHERE id=?", ...v, id);
+  else await executar("INSERT INTO categorias (nome, icone, ordem, tipo, id) VALUES (?,?,?,?,?)", ...v, tipo, novoId());
+  revalidatePath("/", "layout");
+}
+
+export async function apagarCategoria(form: FormData) {
+  await exigirAdmin();
+  await executar("UPDATE itens SET categoria_id = NULL WHERE categoria_id = ?", texto(form, "id"));
+  await executar("DELETE FROM categorias WHERE id = ?", texto(form, "id"));
+  revalidatePath("/", "layout");
 }
 
 // ---------- ementas ----------
